@@ -1,0 +1,36 @@
+// Passage ancienne → nouvelle version : une saisie hors ligne faite avec l'ANCIENNE app doit arriver dans Firebase.
+import { chromium } from 'playwright';
+const R = `test-compat-${Date.now()}`;
+const FS = 'https://firestore.googleapis.com/v1/projects/epack-hygiene-99e64/databases/(default)/documents';
+const b = await chromium.launch({ channel: 'chrome' });
+const ctx = await b.newContext({ locale: 'fr-FR', viewport: { width: 390, height: 844 } });
+await ctx.addInitScript((r) => { localStorage.setItem('haccp_app_unlocked', 'true'); localStorage.setItem('haccp_restaurant_id', r); }, R);
+let p = await ctx.newPage();
+p.on('dialog', (d) => d.accept());
+await p.goto('http://localhost:5180/tests/old.html');
+await p.getByText('Rien ce jour.').waitFor({ timeout: 30000 });
+console.log('ancienne app ouverte (restaurant', R + ')');
+await ctx.setOffline(true);
+await p.locator('form input[type=file]').first().setInputFiles('tests/photo2.jpg');
+const inputs = p.locator('form input:not([type=file])');
+await inputs.nth(0).fill('Saisie ancienne version');
+await inputs.nth(2).fill('LOT OLD1');
+await p.getByRole('button', { name: /Enregistrer/ }).click();
+await p.getByText('Saisie ancienne version').waitFor({ timeout: 20000 });
+console.log('saisie faite hors ligne dans l\'ancienne app');
+await p.waitForTimeout(1500);
+await p.close();
+const before = await (await fetch(`${FS}/haccp_data/${R}/traceability`)).json();
+console.log('sur le serveur avant mise à jour :', (before.documents || []).length, '(attendu 0)');
+await ctx.setOffline(false);
+p = await ctx.newPage();
+await p.goto(`http://localhost:5180/?resto=${R}`);
+await p.getByRole('heading', { name: /Traçabilité/ }).waitFor({ timeout: 20000 });
+await p.getByText('Saisie ancienne version').waitFor({ timeout: 20000 });
+console.log('nouvelle app : la saisie est visible');
+let docs = [];
+for (let i = 0; i < 20 && !docs.length; i++) { await p.waitForTimeout(1500); docs = (await (await fetch(`${FS}/haccp_data/${R}/traceability`)).json()).documents || []; }
+const photo = docs[0]?.fields?.photo?.stringValue || '';
+console.log(docs.length === 1 && photo.startsWith('data:image') ? '✅ saisie de l\'ancienne version arrivée dans Firebase avec sa photo (' + Math.round(photo.length / 1024) + ' Ko)' : '❌ non arrivée : ' + docs.length);
+console.log('RESTO', R);
+await b.close();
