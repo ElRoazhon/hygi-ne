@@ -40,6 +40,7 @@ export const TraceabilityModule = ({ restaurantId }) => {
             .sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || '') || (b.createdAt || 0) - (a.createdAt || 0));
     }, [search, allItems, searching]);
     const goToDay = (d) => { setSearch(''); setDate(d); };
+    useEffect(() => { const back = () => setAllItems(null); window.addEventListener('online', back); return () => window.removeEventListener('online', back); }, []);
 
     const onFile = (e) => {
         const file = e.target.files[0];
@@ -125,7 +126,7 @@ export const TraceabilityModule = ({ restaurantId }) => {
                     {searching ? (
                         <div data-testid="search-results">
                             <p className="text-sm text-gray-500 mb-3" data-testid="search-count">
-                                {searchError || (!allItems ? 'Recherche dans tout l\'historique…' : `${results.length} résultat(s) sur tout l'historique${results.length > 60 ? ' — 60 plus récents affichés' : ''}`)}
+                                {searchError || (!allItems ? 'Recherche dans tout l\'historique…' : `${results.length} résultat(s) ${navigator.onLine ? "sur tout l'historique" : '(hors connexion : seulement ce qui est déjà sur ce téléphone)'}${results.length > 60 ? ' — 60 plus récents affichés' : ''}`)}
                             </p>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 {results.slice(0, 60).map((item) => (

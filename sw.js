@@ -1,8 +1,8 @@
 // Service worker eHygiène : garde l'application sur le téléphone pour qu'elle s'ouvre sans réseau.
 // Les données (Firestore) et les photos ne passent PAS par ici : Firebase gère son propre cache.
-const VERSION = '7d77e18e38';
+const VERSION = '5273e3c7ce';
 const CACHE = 'ehygiene-' + VERSION;
-const ASSETS = ["./","./index.html","./assets/app.ffc481b0b2.js","./assets/app.295eba1e2b.css","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/logo.png"];
+const ASSETS = ["./","./index.html","./assets/app.0dc4238812.js","./assets/app.295eba1e2b.css","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png","./icons/logo.png"];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
