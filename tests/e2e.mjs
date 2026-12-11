@@ -53,7 +53,9 @@ try {
     await heading(page, /Traçabilité/);
     ok("2a l'app s'ouvre sans réseau", true);
     ok('2b badge Hors Ligne', await page.getByTestId('offline-badge').isVisible());
-    ok('2c fiche en ligne encore visible hors réseau', await page.getByTestId('trace-item').filter({ hasText: 'Test en ligne' }).isVisible());
+    const t2c = Date.now();
+    const vis = await page.getByTestId('trace-item').filter({ hasText: 'Test en ligne' }).waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+    ok('2c fiche en ligne encore visible hors réseau', vis, `${Date.now() - t2c} ms`);
     await page.getByTestId('trace-file').setInputFiles('tests/photo2.jpg');
     await page.locator('input[name=product]').fill('Test hors ligne');
     await page.locator('input[name=batch]').fill('LOT B456');
@@ -85,6 +87,17 @@ try {
     if (d2) { const r = await fetch(field(d2, 'photo')); const buf = await r.arrayBuffer(); ok('2l photo hors ligne téléchargeable', r.ok && buf.byteLength > 20000, `${Math.round(buf.byteLength / 1024)} Ko`); }
     const left = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('ehygiene-photos'); r.onsuccess = () => { const q = r.result.transaction('pending').objectStore('pending').count(); q.onsuccess = () => res(q.result); }; }));
     ok('2m copie du téléphone libérée après envoi', left === 0, `restant=${left}`);
+
+    // ---------- 2n. Recherche par nom dans tout l'historique ----------
+    await page.getByTestId('tab-traceability').click();
+    await page.getByTestId('trace-search').fill('hors ligne');
+    await page.getByTestId('search-item').first().waitFor({ timeout: 20000 }).catch(() => {});
+    const found = await page.getByTestId('search-item').allInnerTexts();
+    ok('2n recherche « hors ligne » trouve la fiche', found.length >= 1 && found.every((t) => /hors ligne/i.test(t)), `${found.length} résultat(s)`);
+    await page.getByTestId('trace-search').fill('produit inexistant zzz');
+    await page.waitForTimeout(500);
+    ok('2o recherche sans résultat affiche 0', (await page.getByTestId('search-item').count()) === 0 && /0 résultat/.test(await page.getByTestId('search-count').innerText()));
+    await page.getByTestId('trace-search').fill('');
 
     // ---------- 3. Réception marchandise avec photo ----------
     await page.getByTestId('tab-reception').click();

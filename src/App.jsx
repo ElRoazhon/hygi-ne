@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Icon } from './icons.jsx';
-import { auth, signInAnonymously, onAuthStateChanged, settingsCol, query, where, onSnapshot, getDocs, updateDoc, addDoc, ref, storage, uploadBytes, getDownloadURL } from './firebase.js';
+import { auth, signInAnonymously, onAuthStateChanged, settingsCol, query, where, onSnapshot, getDocs, updateDoc, addDoc } from './firebase.js';
 import { startQueue, onQueueChange, processQueue } from './photoQueue.js';
 import { preparePhoto } from './images.js';
 import { TraceabilityModule } from './Traceability.jsx';
@@ -36,28 +36,33 @@ const usePendingCount = () => {
     return n;
 };
 
+// Logo intégré à l'application : toujours disponible, même sans réseau.
+const LOCAL_LOGO = './icons/logo.png';
 const LogoUploader = ({ restaurantId, className = '' }) => {
-    const key = `ehyg_logo_${restaurantId}`;
+    // Logo personnalisé : petite image (240 px) rangée directement dans les réglages → disponible hors connexion.
+    const key = `ehyg_logo_v2_${restaurantId}`;
     const [logo, setLogo] = useState(() => localStorage.getItem(key));
     const [loading, setLoading] = useState(false);
     const inputRef = useRef(null);
     useEffect(() => {
         const q = query(settingsCol(), where('restaurantId', '==', restaurantId));
         return onSnapshot(q, (snap) => {
-            if (!snap.empty) { const url = snap.docs[0].data().logoUrl; if (url) { setLogo(url); localStorage.setItem(key, url); } }
+            const data = snap.empty ? null : snap.docs[0].data().logoData;
+            if (data) { setLogo(data); try { localStorage.setItem(key, data); } catch { /* plein */ } }
         }, () => {});
     }, [restaurantId]);
     const upload = async (e) => {
         const file = e.target.files[0];
+        e.target.value = '';
         if (!file) return;
         setLoading(true);
         try {
-            const { blob } = await preparePhoto(file);
-            const sref = ref(storage, `logos/${restaurantId}_${Date.now()}.jpg`);
-            await uploadBytes(sref, blob, { contentType: 'image/jpeg' });
-            const url = await getDownloadURL(sref);
+            const { thumb } = await preparePhoto(file);
+            if (!thumb) throw new Error('image illisible');
+            setLogo(thumb);
+            localStorage.setItem(key, thumb);
             const snap = await getDocs(query(settingsCol(), where('restaurantId', '==', restaurantId)));
-            if (!snap.empty) await updateDoc(snap.docs[0].ref, { logoUrl: url }); else await addDoc(settingsCol(), { restaurantId, logoUrl: url });
+            if (!snap.empty) await updateDoc(snap.docs[0].ref, { logoData: thumb }); else await addDoc(settingsCol(), { restaurantId, logoData: thumb });
         } catch (err) {
             alert("Erreur lors de l'envoi du logo. Vérifiez votre connexion.");
         } finally { setLoading(false); }
@@ -66,8 +71,8 @@ const LogoUploader = ({ restaurantId, className = '' }) => {
         <div className={`relative group cursor-pointer flex-shrink-0 ${className}`} onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }} title="Changer le logo">
             <input type="file" ref={inputRef} onChange={upload} accept="image/*" className="hidden" />
             {loading ? <div className="w-10 h-10 rounded-lg border-2 border-green-500 border-t-transparent animate-spin bg-white" />
-                : logo ? <img src={logo} alt="Logo" className="w-12 h-12 object-contain rounded-lg bg-white border border-gray-200 shadow-sm" />
-                    : <div className="w-12 h-12 bg-green-50 rounded-lg flex items-center justify-center text-green-600 border border-green-200"><Icon name="Camera" className="w-6 h-6" /></div>}
+                : <img src={logo || LOCAL_LOGO} alt="Logo" data-testid="logo" className="w-12 h-12 object-contain rounded-lg bg-white border border-gray-200 shadow-sm"
+                    onError={(e) => { if (!e.currentTarget.src.endsWith('/icons/logo.png')) e.currentTarget.src = LOCAL_LOGO; }} />}
         </div>
     );
 };

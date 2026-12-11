@@ -128,3 +128,17 @@ export const useLogs = (rid, logCategory) => {
     };
     return { logs, updateLog };
 };
+
+// Recherche dans tout l'historique : on charge la collection une fois (gardée 5 min en mémoire),
+// puis on filtre sur le téléphone (Firestore ne sait pas chercher un mot dans un texte).
+const _all = {};
+export const fetchAll = async (rid, category, force = false) => {
+    const key = `${rid}/${category}`;
+    const hit = _all[key];
+    if (!force && hit && Date.now() - hit.at < 5 * 60 * 1000) return hit.items;
+    const snap = await getDocs(dataCol(rid, category));
+    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    _all[key] = { at: Date.now(), items };
+    return items;
+};
+export const normalize = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();

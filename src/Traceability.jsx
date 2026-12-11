@@ -1,8 +1,8 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { Card, Button, Input, AutocompleteInput, ItemPhoto, FullscreenPhoto, DateNav, Modal } from './ui.jsx';
 import { CameraOverlay } from './Camera.jsx';
-import { useCollection, useNameHistory, fetchMonth } from './data.js';
+import { useCollection, useNameHistory, fetchMonth, fetchAll, normalize } from './data.js';
 import { todayStr, monthStr, addDays, frDate } from './dates.js';
 import { downloadBlob } from './images.js';
 
@@ -22,6 +22,25 @@ export const TraceabilityModule = ({ restaurantId }) => {
     const [generating, setGenerating] = useState(false);
     const fileRef = useRef(null);
 
+    // Recherche par nom de produit ou n° de lot, sur tout l'historique.
+    const [search, setSearch] = useState('');
+    const [allItems, setAllItems] = useState(null);
+    const [searchError, setSearchError] = useState('');
+    const searching = normalize(search).length >= 2;
+    useEffect(() => {
+        if (!searching || allItems) return;
+        setSearchError('');
+        fetchAll(restaurantId, 'traceability').then(setAllItems).catch((e) => setSearchError(navigator.onLine ? 'Recherche impossible : ' + (e.code || e.message) : 'Recherche impossible hors connexion pour les anciens jours.'));
+    }, [searching, allItems, restaurantId]);
+    const results = useMemo(() => {
+        if (!searching || !allItems) return [];
+        const words = normalize(search).split(/\s+/);
+        return allItems
+            .filter((it) => { const hay = normalize(`${it.name} ${it.batch} ${it.quantity}`); return words.every((w) => hay.includes(w)); })
+            .sort((a, b) => (b.sortDate || '').localeCompare(a.sortDate || '') || (b.createdAt || 0) - (a.createdAt || 0));
+    }, [search, allItems, searching]);
+    const goToDay = (d) => { setSearch(''); setDate(d); };
+
     const onFile = (e) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -35,6 +54,7 @@ export const TraceabilityModule = ({ restaurantId }) => {
         try {
             await addItem({ name: form.name, quantity: form.quantity, batch: form.batch, rawFile: form.rawFile, sortDate: todayStr() });
             setForm(empty);
+            setAllItems(null);
             if (date !== todayStr()) setDate(todayStr());
         } catch (err) {
             console.error(err);
@@ -96,6 +116,31 @@ export const TraceabilityModule = ({ restaurantId }) => {
                     </Card>
                 </div>
                 <div className="lg:col-span-8">
+                    <div className="relative mb-3">
+                        <Icon name="Search" className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input type="text" inputMode="search" enterKeyHint="search" autoComplete="off" data-testid="trace-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Chercher un produit ou un n° de lot…"
+                            className="w-full pl-10 pr-10 py-3 rounded-xl border border-gray-200 bg-white text-base outline-none focus:ring-2 focus:ring-green-500" />
+                        {search && <button type="button" aria-label="Effacer la recherche" onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-gray-100 text-gray-500 font-bold">✕</button>}
+                    </div>
+                    {searching ? (
+                        <div data-testid="search-results">
+                            <p className="text-sm text-gray-500 mb-3" data-testid="search-count">
+                                {searchError || (!allItems ? 'Recherche dans tout l\'historique…' : `${results.length} résultat(s) sur tout l'historique${results.length > 60 ? ' — 60 plus récents affichés' : ''}`)}
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                {results.slice(0, 60).map((item) => (
+                                    <div key={item.id} data-testid="search-item" className="bg-white rounded-lg border p-3 flex gap-3">
+                                        <div className="cursor-zoom-in shrink-0" onClick={() => setFullscreen(item)}><ItemPhoto item={item} className="w-20 h-20 object-cover rounded-lg bg-gray-100" /></div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="font-bold truncate">{item.name}</p>
+                                            <p className="text-sm text-green-600">{item.quantity ? <span className="font-bold text-gray-700">Qté: {item.quantity}</span> : ''} {item.quantity && item.batch ? '•' : ''} {item.batch}</p>
+                                            {item.sortDate && <button type="button" onClick={() => goToDay(item.sortDate)} className="mt-1 text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-full whitespace-nowrap" title="Voir ce jour">📅 {frDate(item.sortDate)} ›</button>}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : (<>
                     <div className="bg-white p-4 rounded-xl border flex justify-between items-center mb-4">
                         <DateNav date={date} onChange={setDate} onShift={(n) => setDate(addDays(date, n))} />
                         <span className="text-sm text-gray-500" data-testid="trace-count">{products.length} produit(s)</span>
@@ -115,6 +160,7 @@ export const TraceabilityModule = ({ restaurantId }) => {
                             </div>
                         ))}
                     </div>
+                    </>)}
                 </div>
             </div>
 

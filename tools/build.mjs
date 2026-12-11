@@ -24,7 +24,7 @@ fs.writeFileSync(`assets/${cssName}`, css);
 const html = fs.readFileSync('src/index.template.html', 'utf8').replace('__CSS__', cssName).replace('__JS__', jsName);
 fs.writeFileSync('index.html', html);
 
-const assets = ['./', './index.html', `./assets/${jsName}`, `./assets/${cssName}`, './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+const assets = ['./', './index.html', `./assets/${jsName}`, `./assets/${cssName}`, './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/logo.png'];
 const version = hash(Buffer.concat([js, css, Buffer.from(html)]));
 fs.writeFileSync('sw.js', fs.readFileSync('tools/sw.template.js', 'utf8').replace('__VERSION__', version).replace('__ASSETS__', JSON.stringify(assets)));
 console.log(`OK  ${jsName} ${(js.length / 1024).toFixed(0)} Ko | ${cssName} ${(css.length / 1024).toFixed(0)} Ko | version ${version}`);

@@ -23,6 +23,26 @@ for (const d of ['2026-12-11', '2026-07-09', '2026-07-25', '2026-08-11', '2026-0
     console.log(`${n === countFor(d) ? '✅' : '❌'} ${d} : ${n} fiches affichées / ${countFor(d)} dans la sauvegarde — photos chargées ${imgs.filter(Boolean).length}/${imgs.length} (${ms} ms)`);
 }
 await p.screenshot({ path: 'tests/output/vraies-donnees-trace.png' });
+// Recherche par nom : comparée à la sauvegarde
+{
+    const docs = trace;
+    const val = (d, k) => { const f = (d.fields || d)[k]; return f && typeof f === 'object' ? Object.values(f)[0] : f ?? ''; };
+    const norm = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const counts = {};
+    docs.forEach((d) => { const n = norm(val(d, 'name')).trim(); if (n) counts[n] = (counts[n] || 0) + 1; });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n.split(/\s+/)[0]);
+    for (const w of top) {
+        const expected = docs.filter((d) => norm(`${val(d, 'name')} ${val(d, 'batch')} ${val(d, 'quantity')}`).includes(w)).length;
+        const t0 = Date.now();
+        await p.getByTestId('trace-search').fill(w);
+        await p.waitForFunction(() => /résultat/.test(document.querySelector('[data-testid=search-count]')?.innerText || ''), null, { timeout: 30000 }).catch(() => {});
+        const txt = await p.getByTestId('search-count').innerText();
+        const n = Number((txt.match(/^(\d+)/) || [])[1]);
+        console.log(`${n === expected ? '✅' : '❌'} recherche « ${w} » : ${n} résultat(s) / ${expected} dans la sauvegarde (${Date.now() - t0} ms)`);
+    }
+    await p.screenshot({ path: 'tests/output/vraies-donnees-recherche.png' });
+    await p.getByTestId('trace-search').fill('');
+}
 await p.getByRole('button', { name: /Plan de nettoyage/ }).click();
 await p.getByTestId('cleaning-task').nth(19).waitFor({ timeout: 25000 }).catch(() => {});
 const tasks = await p.getByTestId('cleaning-task').count();
