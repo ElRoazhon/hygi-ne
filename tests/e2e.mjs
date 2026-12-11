@@ -1,7 +1,7 @@
 // Tests de bout en bout sur l'aperçu local, restaurant de TEST uniquement (sauf test lecture seule).
 import { chromium } from 'playwright';
 
-const BASE = 'http://localhost:5180/';
+const BASE = process.env.BASE || 'http://localhost:5180/';
 const RESTO = process.env.RESTO || `test-apercu-${Date.now()}`;
 const FS = 'https://firestore.googleapis.com/v1/projects/epack-hygiene-99e64/databases/(default)/documents';
 const results = [];

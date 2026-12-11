@@ -1,14 +1,13 @@
 rules_version = '2';
-// Règles eHygiène : seule l'application (utilisateur connecté, même anonyme) peut lire/écrire.
-// Les preuves (traçabilité, réceptions) ne peuvent plus être supprimées après 7 jours,
-// et une photo déjà enregistrée ne peut plus être remplacée.
+// Regles eHygiene : seule l'application (utilisateur connecte, meme anonyme) peut lire/ecrire.
+// Preuves (tracabilite, receptions) : suppression impossible apres 7 jours, photo jamais remplacee.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isProof(cat) { return cat in ['traceability', 'delivery_logs']; }
     function recent() {
       return resource.data.createdAt is int
-        && resource.data.createdAt > request.time.toMillis() - 7 * 24 * 3600 * 1000;
+        && resource.data.createdAt > request.time.toMillis() - 604800000;
     }
     function photoKept() {
       return !('photo' in resource.data) || resource.data.photo == null
@@ -26,7 +25,6 @@ service cloud.firestore {
     match /haccp_settings/{id} {
       allow read, write: if signedIn();
     }
-    // Anciennes données de test (version de développement) : lecture seule.
     match /{path=**} {
       allow read: if signedIn();
     }

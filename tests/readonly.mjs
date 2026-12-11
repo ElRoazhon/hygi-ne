@@ -11,7 +11,7 @@ const p = await ctx.newPage();
 const writes = [];
 p.on('request', (r) => { if (r.method() !== 'GET' && /firestore.googleapis.com.*Write|firebasestorage.*o\?name/.test(r.url())) writes.push(r.url().slice(0, 100)); });
 const errs = []; p.on('pageerror', (e) => errs.push(e.message));
-await p.goto('http://localhost:5180/?resto=mon-restaurant');
+await p.goto((process.env.BASE || 'http://localhost:5180/') + '?resto=mon-restaurant');
 await p.getByRole('heading', { name: /Traçabilité/ }).waitFor({ timeout: 20000 });
 for (const d of ['2026-12-11', '2026-07-09', '2026-07-25', '2026-08-11', '2026-06-15']) {
     await p.getByTestId('date-input').first().fill(d);

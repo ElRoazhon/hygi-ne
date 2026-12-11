@@ -1,6 +1,6 @@
 rules_version = '2';
 // Photos : l'application peut ajouter des images (15 Mo max), jamais les remplacer ni les supprimer.
-// Les liens de téléchargement déjà enregistrés continuent de fonctionner.
+// Les liens de telechargement deja enregistres continuent de fonctionner.
 service firebase.storage {
   match /b/{bucket}/o {
     match /{allPaths=**} {
